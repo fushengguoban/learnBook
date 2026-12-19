@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>软考高项 · 每日闪卡</title>
+
+  <!-- iOS Safari PWA 全屏桌面 App 专属配置 -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="高项闪卡" />
+  <meta name="theme-color" content="#0F172A" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link id="apple-icon" rel="apple-touch-icon" href="./icon.svg" />
+
+  <style>
+    :root {
+      --bg: #0F172A;
+      --surface: #1E293B;
+      --surface-2: #273549;
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+      --accent: #38BDF8;
+      --gold: #FBBF24;
+      --green: #22C55E;
+      --amber: #F59E0B;
+      --red: #EF4444;
+      --border: rgba(255, 255, 255, 0.08);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+      overscroll-behavior: none;
+    }
+
+    .app {
+      min-height: 100%;
+      max-width: 520px;
+      margin: 0 auto;
+      padding: calc(env(safe-area-inset-top, 16px) + 12px) 18px calc(env(safe-area-inset-bottom, 16px) + 18px);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* 顶部栏 */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .title-wrap h1 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: -0.3px;
+    }
+    .subtitle {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .countdown {
+      color: var(--gold);
+      font-weight: 700;
+    }
+    .header-btns {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .icon-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .icon-btn:active { opacity: 0.75; }
+
+    /* 进度条卡片 */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .stat-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 8px;
+      text-align: center;
+    }
+    .stat-num {
+      font-size: 19px;
+      font-weight: 800;
+      color: var(--accent);
+    }
+    .stat-num.green { color: var(--green); }
+    .stat-num.amber { color: var(--amber); }
+    .stat-label {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* 分类胶囊 */
+    .chips {
+      display: flex;
+      gap: 7px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip {
+      flex-shrink: 0;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .chip.active {
+      background: var(--accent);
+      color: #0F172A;
+      border-color: var(--accent);
+    }
+    .chip.err-chip.active {
+      background: var(--gold);
+      color: #0F172A;
+      border-color: var(--gold);
+    }
+
+    /* 3D 翻转卡片容器 */
+    .card-stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      perspective: 1200px;
+      min-height: 390px;
+    }
+
+    .flashcard {
+      position: relative;
+      width: 100%;
+      min-height: 390px;
+      transform-style: preserve-3d;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      cursor: pointer;
+    }
+    .flashcard.flipped {
+      transform: rotateY(180deg);
+    }
+
+    .face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      background: linear-gradient(155deg, #1E293B 0%, #152036 100%);
+      border: 1px solid rgba(56, 189, 248, 0.24);
+      border-radius: 22px;
+      padding: 20px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+      overflow-y: auto;
+    }
+
+    .face.back {
+      transform: rotateY(180deg);
+      border-color: rgba(34, 197, 94, 0.34);
+    }
+
+    .card-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .badge {
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--accent);
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 11px;
+    }
+    .badge.err-badge {
+      background: rgba(251, 191, 36, 0.16);
+      color: var(--gold);
+    }
+    .badge.back-badge {
+      background: rgba(34, 197, 94, 0.16);
+      color: var(--green);
+    }
+
+    .question-text {
+      font-size: 19px;
+      font-weight: 700;
+      line-height: 1.55;
+      color: #FFFFFF;
+      margin: 18px 0;
+    }
+
+    .tap-hint {
+      text-align: center;
+      font-size: 13px;
+      color: var(--muted);
+      padding: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 12px;
+    }
+
+    .answer-body {
+      margin: 14px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .answer-text {
+      font-size: 15px;
+      line-height: 1.68;
+      color: #E2E8F0;
+      white-space: pre-line;
+    }
+    .tip-box {
+      background: rgba(245, 158, 11, 0.12);
+      border-left: 3px solid var(--amber);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 13px;
+      line-height: 1.55;
+      color: #FDE68A;
+    }
+
+    /* 底部艾宾浩斯评分按钮 */
+    .actions {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      min-height: 60px;
+    }
+    .action-btn {
+      border: none;
+      border-radius: 14px;
+      padding: 12px 6px;
+      color: white;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      transition: transform 0.1s ease;
+    }
+    .action-btn:active { transform: scale(0.96); }
+    .action-btn small { font-size: 10px; font-weight: 500; opacity: 0.9; }
+    .btn-forgot { background: linear-gradient(135deg, #DC2626, #B91C1C); }
+    .btn-fuzzy  { background: linear-gradient(135deg, #D97706, #B45309); }
+    .btn-gotit  { background: linear-gradient(135deg, #16A34A, #15803D); }
+
+    .flip-cta {
+      grid-column: 1 / -1;
+      background: linear-gradient(135deg, #0284C7, #2563EB);
+      font-size: 15px;
+    }
+
+    /* 完成态卡片 */
+    .done-card {
+      background: var(--surface);
+      border: 1px solid rgba(34, 197, 94, 0.3);
+      border-radius: 22px;
+      padding: 36px 22px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .done-emoji { font-size: 46px; }
+    .done-title { font-size: 20px; font-weight: 800; color: var(--green); }
+    .done-desc { font-size: 14px; color: var(--muted); line-height: 1.6; }
+    .primary-btn {
+      margin-top: 8px;
+      background: var(--accent);
+      color: #0F172A;
+      border: none;
+      border-radius: 12px;
+      padding: 12px 22px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* 底部抽屉弹窗 */
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 99;
+    }
+    .modal.open { display: flex; }
+    .sheet {
+      width: 100%;
+      max-width: 520px;
+      max-height: 85vh;
+      background: #131C2E;
+      border-radius: 22px 22px 0 0;
+      padding: 18px 16px calc(env(safe-area-inset-bottom, 16px) + 16px);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .sheet-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .search-input {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 12px;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+    .search-input::placeholder { color: var(--muted); }
+    .sheet-list {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .list-item {
+      background: var(--surface);
+      border-radius: 12px;
+      padding: 12px;
+      border: 1px solid var(--border);
+    }
+    .list-q { font-size: 14px; font-weight: 700; margin-bottom: 6px; line-height: 1.45; }
+    .list-a { font-size: 12px; color: #CBD5E1; line-height: 1.55; white-space: pre-line; }
+    .list-tip { font-size: 11px; color: #FDE68A; margin-top: 6px; line-height: 1.45; }
+
+    /* 速查手册 Tabs */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .tab-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 10px;
+      padding: 8px 4px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--gold);
+      color: #0F172A;
+      border-color: var(--gold);
+    }
+    .guide-block {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 13px;
+      line-height: 1.65;
+      color: #E2E8F0;
+    }
+    .guide-block h3 {
+      margin: 0 0 6px;
+      font-size: 14px;
+      color: var(--accent);
+    }
+    .guide-block p {
+      margin: 4px 0;
+    }
+    .reset-link {
+      text-align: center;
+      font-size: 11px;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 2px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <div class="title-wrap">
+        <h1>软考高项 · 每日闪卡</h1>
+        <div class="subtitle">预计 2027-05 考试 · <span class="countdown" id="examCountdown">计算中</span></div>
+      </div>
+      <div class="header-btns">
+        <button class="icon-btn" id="btnGuide">速查</button>
+        <button class="icon-btn" id="btnAllList">题库</button>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat-box">
+        <div class="stat-num amber" id="statDue">0</div>
+        <div class="stat-label">今日待复习</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num green" id="statMastered">0</div>
+        <div class="stat-label">已掌握(≥3天)</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num" id="statDoneToday">0</div>
+        <div class="stat-label">今日已刷</div>
+      </div>
+    </div>
+
+    <div class="chips" id="categoryChips"></div>
+
+    <div class="card-stage" id="cardStage"></div>
+
+    <div class="actions" id="actionBar"></div>
+
+    <div class="reset-link" id="btnReset">重置本地复习进度</div>
+  </div>
+
+  <!-- 全部题库 + 搜索抽屉 -->
+  <div class="modal" id="allModal">
+    <div class="sheet">
+      <div class="sheet-head">
+        <strong style="font-size:16px;">全部闪卡速查（共 <span id="totalCount">0</span> 张）</strong>
+        <button class="icon-btn" id="btnCloseAll">关闭</button>
+      </div>
+      <input class="search-input" id="searchInput" type="search" placeholder="搜索关键词（如：变更、BAC、风险、合同…）" />
+      <div class="sheet-list" id="sheetList"></div>
+    </div>
+  </div>
+
+  <!-- 速查手册抽屉 -->
+  <div class="modal" id="guideModal">
+    <div class="sheet">
+      <div class="sheet-head">
+        <strong style="font-size:16px;">高项随身速查手册</strong>
+        <button class="icon-btn" id="btnCloseGuide">关闭</button>
+      </div>
+      <div class="tabs" id="guideTabs">
+        <button class="tab-btn active" data-tab="ten">十大管理</button>
+        <button class="tab-btn" data-tab="case">案例找茬</button>
+        <button class="tab-btn" data-tab="essay">论文提纲</button>
+      </div>
+      <div class="sheet-list" id="guideContent"></div>
+    </div>
+  </div>
+
+  <script src="./cards.js"></script>
+  <script>
+    (function () {
+      const STORAGE_KEY = 'ruankao_gaoxiang_flashcards_v1';
+      const INTERVAL_DAYS = [0, 1, 3, 7, 15, 30];
+      const EXAM_DATE = new Date('2027-05-22T09:00:00+08:00');
+      const cards = window.FLASHCARDS || [];
+
+      let progress = loadProgress();
+      let activeCategory = '全部';
+      let isFlipped = false;
+      let practiceAllMode = false;
+      let sessionQueue = [];
+
+      function todayStr() {
+        const d = new Date();
+        return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+      }
+
+      function renderCountdown() {
+        const diffDays = Math.ceil((EXAM_DATE.getTime() - Date.now()) / (24 * 60 * 60 * 1000));
+        const el = document.getElementById('examCountdown');
+        if (diffDays > 0) {
+          el.textContent = `倒计时 ${diffDays} 天`;
+        } else {
+          el.textContent = '稳稳上岸！';
+        }
+      }
+
+      function loadProgress() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          const parsed = raw ? JSON.parse(raw) : {};
+          if (!parsed.records) parsed.records = {};
+          if (parsed.lastDate !== todayStr()) {
+            parsed.lastDate = todayStr();
+            parsed.doneToday = 0;
+          }
+          return parsed;
+        } catch {
+          return { records: {}, lastDate: todayStr(), doneToday: 0 };
+        }
+      }
+
+      function saveProgress() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(progress)); } catch {}
+      }
+
+      function getRecord(id) {
+        return progress.records[id] || { level: 0, nextReviewAt: 0 };
+      }
+
+      function getFilteredCards() {
+        return activeCategory === '全部'
+          ? cards
+          : cards.filter((c) => c.category === activeCategory);
+      }
+
+      function buildQueue() {
+        const now = Date.now();
+        const pool = getFilteredCards();
+        if (practiceAllMode) {
+          sessionQueue = pool.slice();
+        } else {
+          sessionQueue = pool
+            .filter((c) => getRecord(c.id).nextReviewAt <= now)
+            .sort((a, b) => getRecord(a.id).level - getRecord(b.id).level);
+        }
+        isFlipped = false;
+      }
+
+      function renderChips() {
+        const categories = ['全部', ...Array.from(new Set(cards.map((c) => c.category)))];
+        const wrap = document.getElementById('categoryChips');
+        wrap.innerHTML = '';
+        categories.forEach((cat) => {
+          const btn = document.createElement('button');
+          btn.className = 'chip' + (cat === '错题本' ? ' err-chip' : '') + (cat === activeCategory ? ' active' : '');
+          btn.textContent = cat;
+          btn.onclick = () => {
+            activeCategory = cat;
+            practiceAllMode = false;
+            buildQueue();
+            renderAll();
+          };
+          wrap.appendChild(btn);
+        });
+      }
+
+      function renderStats() {
+        const now = Date.now();
+        const pool = getFilteredCards();
+        const dueCount = pool.filter((c) => getRecord(c.id).nextReviewAt <= now).length;
+        const masteredCount = pool.filter((c) => getRecord(c.id).level >= 2).length;
+
+        document.getElementById('statDue').textContent = dueCount;
+        document.getElementById('statMastered').textContent = `${masteredCount}/${pool.length}`;
+        document.getElementById('statDoneToday').textContent = progress.doneToday || 0;
+      }
+
+      function renderCardAndActions() {
+        const stage = document.getElementById('cardStage');
+        const bar = document.getElementById('actionBar');
+
+        if (sessionQueue.length === 0) {
+          stage.innerHTML = `
+            <div class="done-card">
+              <div class="done-emoji">🎉</div>
+              <div class="done-title">今天任务已清空！</div>
+              <div class="done-desc">
+                已完成当前分类的提取强化，大脑会自动写入长期记忆。<br/>
+                可以切到「错题本」或「计算公式」再巩固几张！
+              </div>
+              <button class="primary-btn" id="btnPracticeMore">自由重刷全部卡片</button>
+            </div>
+          `;
+          bar.innerHTML = '';
+          document.getElementById('btnPracticeMore').onclick = () => {
+            practiceAllMode = true;
+            buildQueue();
+            renderAll();
+          };
+          return;
+        }
+
+        const current = sessionQueue[0];
+        const rec = getRecord(current.id);
+        const levelLabel = rec.level === 0 ? '新卡片' : `记忆 Lv.${rec.level}`;
+        const badgeCls = current.category === '错题本' ? 'badge err-badge' : 'badge';
+
+        stage.innerHTML = `
+          <div class="flashcard ${isFlipped ? 'flipped' : ''}" id="flashcardEl">
+            <div class="face front">
+              <div class="card-meta">
+                <span class="${badgeCls}">${escapeHtml(current.category)}</span>
+                <span>剩余 ${sessionQueue.length} 张 · ${levelLabel}</span>
+              </div>
+              <div class="question-text">${escapeHtml(current.question)}</div>
+              <div class="tap-hint">👆 先默答 3 秒，再轻点卡片翻看答案</div>
+            </div>
+            <div class="face back">
+              <div class="card-meta">
+                <span class="badge back-badge">核心答案</span>
+                <span>${escapeHtml(current.category)}</span>
+              </div>
+              <div class="answer-body">
+                <div class="answer-text">${escapeHtml(current.answer)}</div>
+                ${current.tip ? `<div class="tip-box">💡 ${escapeHtml(current.tip)}</div>` : ''}
+              </div>
+              <div style="font-size:11px; color:var(--muted); text-align:center;">
+                按刚才回忆情况点下方按钮，系统自动安排下次复习
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('flashcardEl').onclick = () => {
+          isFlipped = !isFlipped;
+          renderCardAndActions();
+        };
+
+        if (!isFlipped) {
+          bar.innerHTML = `<button class="action-btn flip-cta" id="btnFlip">查看答案</button>`;
+          document.getElementById('btnFlip').onclick = () => {
+            isFlipped = true;
+            renderCardAndActions();
+          };
+        } else {
+          const nextDays = INTERVAL_DAYS[Math.min(rec.level + 1, INTERVAL_DAYS.length - 1)] || 1;
+          bar.innerHTML = `
+            <button class="action-btn btn-forgot" id="btnForgot">忘了<small>待会再考</small></button>
+            <button class="action-btn btn-fuzzy" id="btnFuzzy">模糊<small>明天再考</small></button>
+            <button class="action-btn btn-gotit" id="btnGotit">稳了<small>${nextDays}天后再考</small></button>
+          `;
+          document.getElementById('btnForgot').onclick = () => rateCard(current, 'forgot');
+          document.getElementById('btnFuzzy').onclick = () => rateCard(current, 'fuzzy');
+          document.getElementById('btnGotit').onclick = () => rateCard(current, 'gotit');
+        }
+      }
+
+      function rateCard(card, rating) {
+        const rec = getRecord(card.id);
+        const DAY_MS = 24 * 60 * 60 * 1000;
+        const now = Date.now();
+
+        sessionQueue.shift();
+
+        if (rating === 'forgot') {
+          progress.records[card.id] = { level: 0, nextReviewAt: now };
+          sessionQueue.splice(Math.min(2, sessionQueue.length), 0, card);
+        } else if (rating === 'fuzzy') {
+          progress.records[card.id] = { level: 1, nextReviewAt: now + DAY_MS };
+          progress.doneToday = (progress.doneToday || 0) + 1;
+        } else {
+          const newLevel = Math.min(rec.level + 1, INTERVAL_DAYS.length - 1);
+          const days = Math.max(1, INTERVAL_DAYS[newLevel]);
+          progress.records[card.id] = { level: newLevel, nextReviewAt: now + days * DAY_MS };
+          progress.doneToday = (progress.doneToday || 0) + 1;
+        }
+
+        isFlipped = false;
+        saveProgress();
+        renderStats();
+        renderCardAndActions();
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+      }
+
+      function renderAll() {
+        renderChips();
+        renderStats();
+        renderCardAndActions();
+      }
+
+      // 全部题库 + 实时搜索
+      function renderAllList(keyword = '') {
+        const kw = keyword.trim().toLowerCase();
+        const filtered = kw
+          ? cards.filter((c) =>
+              (c.category + c.question + c.answer + (c.tip || '')).toLowerCase().includes(kw)
+            )
+          : cards;
+        document.getElementById('totalCount').textContent = filtered.length;
+        const listEl = document.getElementById('sheetList');
+        listEl.innerHTML = filtered.map((c, idx) => `
+          <div class="list-item">
+            <div class="list-q">${idx + 1}. [${escapeHtml(c.category)}] ${escapeHtml(c.question)}</div>
+            <div class="list-a">${escapeHtml(c.answer)}</div>
+            ${c.tip ? `<div class="list-tip">💡 ${escapeHtml(c.tip)}</div>` : ''}
+          </div>
+        `).join('') || `<div style="text-align:center;color:var(--muted);padding:24px;">没有找到匹配内容</div>`;
+      }
+
+      document.getElementById('btnAllList').onclick = () => {
+        document.getElementById('searchInput').value = '';
+        renderAllList('');
+        document.getElementById('allModal').classList.add('open');
+      };
+      document.getElementById('searchInput').oninput = (e) => renderAllList(e.target.value);
+      document.getElementById('btnCloseAll').onclick = () => {
+        document.getElementById('allModal').classList.remove('open');
+      };
+
+      // 速查手册
+      const GUIDES = {
+        ten: `
+          <div class="guide-block">
+            <h3>10 秒黄金串线（报销 App 贯穿版）</h3>
+            <p>老板发<strong>章程</strong>（整合）→ 找齐<strong>干系人</strong> → 问清<strong>范围</strong> → 排好<strong>进度</strong> → 算清<strong>成本</strong> → 定好<strong>质量</strong> → 配齐<strong>资源/采购</strong> → 建好<strong>沟通</strong> → 防住<strong>风险</strong> → 汇入<strong>总计划与变更控制</strong>（整合）→ 验收<strong>收尾</strong>。</p>
+          </div>
+          <div class="guide-block">
+            <h3>49 过程数字分布</h3>
+            <p><strong>过程组</strong>：启动(2) · 规划(24) · 执行(10) · 监控(12) · 收尾(1)</p>
+            <p><strong>十大领域</strong>：整合7 · 范围6 · 进度6 · 成本4 · 质量3 · 资源6 · 沟通3 · 风险7 · 采购3 · 干系人4</p>
+          </div>
+          <div class="guide-block">
+            <h3>必背高频辨析</h3>
+            <p>• <strong>QA（管理质量/执行）</strong>盯过程防缺陷；<strong>QC（控制质量/监控）</strong>盯成果查缺陷</p>
+            <p>• 先<strong>控制质量</strong>，后<strong>确认范围</strong>（客户验收）</p>
+            <p>• <strong>控制资源</strong>只管实物，管人是<strong>管理团队</strong></p>
+            <p>• <strong>应急储备</strong>计入 BAC，<strong>管理储备</strong>不计入 BAC</p>
+          </div>
+        `,
+        case: `
+          <div class="guide-block">
+            <h3>案例「找茬」万能排查表</h3>
+            <p>• <strong>整合/变更</strong>：无章程/计划、口头加需求、缺影响分析与 CCB 审批、收尾无归档总结</p>
+            <p>• <strong>范围</strong>：调研不全、未签需求文档、无跟踪矩阵、WBS 无团队参与、蔓延/镀金</p>
+            <p>• <strong>进度</strong>：拍脑袋估算、未识别关键路径、滞后无赶工/快速跟进纠偏</p>
+            <p>• <strong>成本</strong>：未区分储备、无成本基准、超支无预警</p>
+            <p>• <strong>质量</strong>：重测试轻过程 QA、缺评审记录与缺陷闭环</p>
+            <p>• <strong>资源/沟通</strong>：无 RACI 矩阵、关键人无备份、缺沟通计划与会议纪要</p>
+            <p>• <strong>风险/干系人</strong>：识别不全、未排优先级/无责任人、只写预案不执行</p>
+          </div>
+          <div class="guide-block">
+            <h3>高分答题纪律</h3>
+            <p>分点 1. 2. 3. 作答，<strong>专业术语前置 + 结合题干事实</strong>，宁多勿少且不自相矛盾！</p>
+          </div>
+        `,
+        essay: `
+          <div class="guide-block">
+            <h3>机考 120 分钟黄金分配</h3>
+            <p>• <strong>0–10 min</strong>：审题、圈全部子题、列提纲</p>
+            <p>• <strong>10–25 min</strong>：项目背景（400–500字）</p>
+            <p>• <strong>25–95 min</strong>：正文核心（1700–1900字，按过程分小节）</p>
+            <p>• <strong>95–110 min</strong>：问题解决 + 量化效果 + 诚恳不足（400字）</p>
+            <p>• <strong>110–120 min</strong>：检查字数、错别字、时间金额前后一致</p>
+          </div>
+          <div class="guide-block">
+            <h3>五段式防翻车提醒</h3>
+            <p>1. 准备 1 套自己熟悉行业的<strong>真实感项目</strong>（300–1200 万最易圆谎）</p>
+            <p>2. 正文每节用「理论1句 + 具体做法 + 真实细节/产出物」</p>
+            <p>3. <strong>绝不抄网上范文</strong>；结尾务必写 1–2 条不足反思</p>
+          </div>
+        `
+      };
+
+      function renderGuideTab(tabKey) {
+        document.getElementById('guideContent').innerHTML = GUIDES[tabKey] || '';
+        document.querySelectorAll('#guideTabs .tab-btn').forEach((b) => {
+          b.classList.toggle('active', b.dataset.tab === tabKey);
+        });
+      }
+
+      document.getElementById('btnGuide').onclick = () => {
+        renderGuideTab('ten');
+        document.getElementById('guideModal').classList.add('open');
+      };
+      document.querySelectorAll('#guideTabs .tab-btn').forEach((btn) => {
+        btn.onclick = () => renderGuideTab(btn.dataset.tab);
+      });
+      document.getElementById('btnCloseGuide').onclick = () => {
+        document.getElementById('guideModal').classList.remove('open');
+      };
+
+      // 点击遮罩关闭弹窗
+      ['allModal', 'guideModal'].forEach((id) => {
+        const el = document.getElementById(id);
+        el.onclick = (e) => {
+          if (e.target === el) el.classList.remove('open');
+        };
+      });
+
+      document.getElementById('btnReset').onclick = () => {
+        if (confirm('确定重置本地所有复习进度，重新开始全部闪卡吗？')) {
+          progress = { records: {}, lastDate: todayStr(), doneToday: 0 };
+          practiceAllMode = false;
+          saveProgress();
+          buildQueue();
+          renderAll();
+        }
+      };
+
+      // 动态生成 iOS PNG apple-touch-icon，确保 iPhone 主屏幕图标高清显示
+      (function generateAppleTouchIcon() {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 180;
+          canvas.height = 180;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, 180, 180);
+          document.getElementById('apple-icon').href = canvas.toDataURL('image/png');
+        };
+        img.src = './icon.svg';
+      })();
+
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+
+      renderCountdown();
+      buildQueue();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
